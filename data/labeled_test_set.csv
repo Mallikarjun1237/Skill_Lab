@@ -1,0 +1,21 @@
+id,subject,body,expected_category,expected_priority,expected_team
+TEST-01,Charged twice for annual pro plan,"I was billed $199 twice within 30 seconds for my annual fintech subscription! Please refund the duplicate $199 charge today, this is urgent.",Billing,P2,Payments team
+TEST-02,Need itemized tax invoice for order #EC-881,"Hello, could you send a PDF invoice showing GST breakdown for order #EC-881 from last week? Needed for monthly bookkeeping.",Billing,P3,Payments team
+TEST-03,Double-billed at drive-thru mobile pickup,Your burger app charged my card twice ($24.50 twice) for one pickup order #FF-712 today. I need the extra charge refunded immediately!,Billing,P2,Payments team
+TEST-04,Incorrect $18 late fee on zero-balance account,My statement shows an $18 late fee even though my autopay cleared on time. Please inspect the billing ledger and reverse the fee.,Billing,P3,Payments team
+TEST-05,Complete outage: checkout fails with 500 error,CRITICAL OUTAGE: Production checkout is completely down across web and mobile—every payment attempt crashes with 500 Internal Server Error!,Bug report,P1,Engineering
+TEST-06,Mobile banking app crashes immediately on launch,"CRITICAL BUG: Since this morning's release, the entire mobile banking app crashes on startup for all iOS users—nobody can access funds or transfers.",Bug report,P1,Engineering
+TEST-07,Cart quantity stepper broken on Firefox,"Hi, when using Firefox on desktop, clicking the '+' button in the shopping cart increases the number visually but reverts back on refresh.",Bug report,P3,Engineering
+TEST-08,Minor alignment glitch in dark mode footer,"Just a tiny UI bug to report: in dark mode on the fast food menu page, the footer links overlap slightly by a few pixels on narrow screens.",Bug report,P4,Engineering
+TEST-09,Account hacked and unauthorized transfers initiated,"SECURITY EMERGENCY! Someone bypassed my login, changed my recovery phone, and is draining my wallet right now! Lock my account immediately!",Account,P1,Account Support
+TEST-10,Locked out of merchant account before payroll,My account got locked after a password reset and I urgently need access today to approve vendor payouts before 5 PM.,Account,P2,Account Support
+TEST-11,2FA SMS verification code not arriving,"I am trying to sign into my e-commerce account to check my order history, but the 6-digit SMS verification code never arrives.",Account,P3,Account Support
+TEST-12,Update email address on profile,"Hello, I changed jobs and would like to update my account login email from old@example.com to new@example.com.",Account,P3,Account Support
+TEST-13,Entire office catering lunch missing - meeting now,"Our $280 catering order #FF-909 was marked delivered 20 minutes ago but nothing arrived at reception! We have 25 guests waiting right now, urgent!",Order/Delivery,P2,Operations
+TEST-14,Wrong jacket size delivered in package,"I ordered a medium denim jacket in order #EC-541, but received an XL inside the parcel. Please let me know how to exchange it.",Order/Delivery,P3,Operations
+TEST-15,Courier forgot fries and milkshake,"Got my burger combo (#FF-332) just now, and both the medium fries and chocolate shake are missing from the sealed bag.",Order/Delivery,P3,Operations
+TEST-16,Package stuck in transit for 5 days,Tracking for order #EC-612 hasn't moved from the regional hub in 5 days. Could your shipping team check with the carrier?,Order/Delivery,P3,Operations
+TEST-17,Vegan menu options and store hours,"Hi! Do your downtown burger locations serve vegan patties, and what time do you open on Sundays?",Other,P4,General Support
+TEST-18,Thank you for the awesome packaging!,Just wanted to say thank you—my skincare order arrived early and the eco-friendly packaging looked wonderful. Keep up the great work!,Other,P4,General Support
+TEST-19,Feature suggestion: export CSV budgets,It would be nice if your personal finance dashboard let users export monthly spending categories to CSV in a future release.,Other,P4,General Support
+TEST-20,Bulk gift card inquiry for holiday party,"Hello, we are interested in buying 50 digital gift cards for our staff holiday party next month. Who can share options?",Other,P4,General Support

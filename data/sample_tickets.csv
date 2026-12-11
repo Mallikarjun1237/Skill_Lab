@@ -1,0 +1,36 @@
+id,subject,body
+10482,Charged twice for March subscription,"Hi, I was charged twice for my March subscription ($29.99 x 2). Please refund one payment today, this is urgent. Order #10482"
+FF-204,Missing burgers and cold fries in delivery,"We just received our family dinner order #FF-204 and two double cheeseburgers are completely missing, plus the fries arrived ice cold. Please fix this tonight."
+EC-319,Checkout page crashes with 500 error,"CRITICAL: Whenever any customer on our store clicks 'Place Order', the checkout page crashes with HTTP 500 Internal Server Error. Zero orders are going through!"
+FIN-411,Unauthorized login from unknown device,URGENT SECURITY ISSUE: I got an alert that someone logged into my fintech wallet from another country and tried to change my email! Freeze my account immediately.
+EC-505,Love the new gift boxes - quick question,Thanks so much for the super fast delivery on my last order! Quick question: do you offer custom gift notes for holiday orders next month?
+FF-205,Promo code BOGO50 charged full price,"I applied the BOGO50 coupon in the burger app before paying, yet my credit card was billed the full $34.80. Please refund the $17.40 difference."
+FF-206,Driver left order at wrong building,"The courier marked my taco combo delivered, but the photo shows an apartment building across the street. My lunch break ends in 15 minutes."
+FF-207,Mobile ordering app freezes on Apple Pay,"Every time I tap Apple Pay on iOS 18 in your drive-thru app, the spinner freezes forever and never submits the order."
+FF-208,Cannot reset password for rewards account,I clicked 'Forgot Password' three times on my fast food rewards account and no reset email arrives in my inbox or spam folder.
+FF-209,Allergen info for crispy chicken sandwich,"Hello! Could you let me know if your crispy chicken sandwich is fried in peanut oil or soybean oil? No rush, asking before next weekend."
+FF-210,Wrong drink size and no sauces included,Order #FF-210 came with a small soda instead of large and none of the 4 ranch sauces I paid extra for were in the bag.
+FF-211,Pending charge still showing after cancelled pickup,"I cancelled my breakfast pickup order 4 days ago because the store ran out of hashbrowns, but the $14.20 charge is still posted on my card."
+FF-212,Rewards QR scanner crashes camera on Android,Opening the scan-to-earn tab in the rewards app immediately crashes the app with 'Camera service failed' on Pixel 9.
+FF-213,Update phone number for 2FA rewards login,I got a new phone number and need to update it on my account so I can receive SMS login codes.
+FF-214,Amazing service at the downtown branch!,Just wanted to give a huge shoutout to the evening crew at 5th Street! Food was piping hot and the drive-thru moved super fast.
+EC-320,Package delivered damaged and wet,"My ceramic coffee mug set arrived with the cardboard box crushed and soaked, and two mugs are shattered inside. Order #EC-320."
+EC-321,Need VAT invoice PDF for company expense,"Hi team, could you please send an itemized PDF invoice with our company tax ID for order #EC-321 placed last Tuesday?"
+EC-322,Tracking stuck on 'Label Created' for 6 days,My winter boots order #EC-322 has been stuck on 'Shipping Label Created' since Monday with zero carrier movement. Can you check with the warehouse?
+EC-323,Wishlist heart button unresponsive on Safari,Clicking the heart icon to save sneakers to my wishlist does nothing in Safari on macOS. Works fine in Chrome though.
+EC-324,Return refund not received after 12 days,"Tracking shows my returned jacket reached your warehouse 12 days ago, but I still haven't received my $145 refund. Please process it soon."
+EC-325,Locked out of account after password change,I updated my password yesterday and now every login attempt says 'Account temporarily locked'. I need to download my warranty receipt today.
+EC-326,Wrong shoe size delivered,I ordered size 10 running shoes (Order #EC-326) and received size 8.5 in the box. How do I swap these?
+EC-327,Search filter resets when sorting by price,"Minor bug: when I filter jackets by size M and then select 'Price: Low to High', the size filter clears automatically."
+EC-328,Bulk discount inquiry for corporate merch,Hi! Our startup is planning to order 150 branded hoodies next quarter. Do you offer volume pricing and custom embroidery?
+EC-329,OVERCHARGED $240 FOR CANCELLED ORDER!!,THIS IS RIDICULOUS! I cancelled order #EC-329 within two minutes and you STILL billed my Visa $240! Refund this right now or I am filing a chargeback!
+FIN-412,ACH wire transfer stuck in pending for 4 days,"My $4,500 payroll transfer has been stuck in 'Pending Verification' since Monday morning. Our vendor deadline is today—please release or explain immediately."
+FIN-413,KYC document upload keeps rejecting clear passport,I uploaded a sharp photo of my passport three times for identity verification and keep getting 'Invalid image format' even though it is JPEG.
+FIN-414,Entire mobile banking app down - Error 503,Nobody in our office can open the mobile app or web dashboard right now—all endpoints return 503 Service Unavailable. Is there a major outage?
+FIN-415,Monthly statement fee charged on free tier,"My account is supposed to be on the zero-fee checking plan, but I noticed a $12 maintenance fee deducted on the 1st. Please review and credit it."
+FIN-416,Enable authenticator app instead of SMS 2FA,Can you help me switch my two-factor authentication from SMS to Google Authenticator? I travel internationally often.
+FIN-417,"Card declined at grocery store despite $2,100 balance","My debit card was declined twice at checkout today even though my checking balance is over $2,100 and travel mode is off. Very frustrating!"
+FIN-418,API webhook firing duplicate payout events,Bug report: our production webhook endpoint is receiving two identical 'payout.completed' JSON payloads 200ms apart for every single transaction.
+FIN-419,Suggestion: add round-up savings buckets,Love using your app! Would be awesome if you could add automatic spare-change round-ups into separate savings goal buckets in a future update.
+FIN-420,Close secondary savings vault and update email,"Hello, please help me update my primary email address on file to alex.morgan@example.com after closing my old vault."
+FIN-421,International wire fee higher than quoted,"Your fee estimator showed $15 for a EUR transfer, but my receipt billed $35 in wire fees. Can someone from billing check and adjust the difference?"

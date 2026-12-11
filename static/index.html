@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ticket Triage Assistant — Support Operations Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Rich 70-20-10 Palette (Zero stark white screen):
+       70% Light Relaxing Sandstone Canvas & Cream Panels (#E9DFD1 canvas / #F7F1E8 cards / #EFE5D7 nested sand)
+       20% Matching Theme Duo: Deep Petrol Teal (#163844 / #1D4B5A) + Sunset Terracotta Orange (#EA580C / #FFF0E3)
+       10% Structured Teal-Copper Borders & Espresso Typography (#8AA6B0 / #C89B74 / #231F20) */
+    body {
+      font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: linear-gradient(145deg, #ECE3D5 0%, #E6DAC8 55%, #E2D4C0 100%);
+      color: #231F20;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin 0.75s linear infinite;
+    }
+    .sand-card {
+      background-color: #F7F1E8;
+      border: 1.5px solid #C8B69F;
+      box-shadow: 0 10px 28px -18px rgba(22, 56, 68, 0.25), 0 2px 6px -1px rgba(35, 31, 32, 0.06);
+    }
+    .teal-header-strip {
+      background: linear-gradient(120deg, #163844 0%, #1D4B5A 65%, #235A6B 100%);
+      border-bottom: 3px solid #EA580C;
+    }
+    .warm-field {
+      background-color: #FBF8F3;
+      border: 1.5px solid #8FA8B2;
+      color: #231F20;
+    }
+    .warm-field:focus {
+      background-color: #FFFDF9;
+      border-color: #EA580C;
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.18);
+      outline: none;
+    }
+    .nav-item-active {
+      background: linear-gradient(90deg, #EA580C 0%, #F97316 100%);
+      color: #FFFDF9;
+      box-shadow: 0 6px 16px -6px rgba(234, 88, 12, 0.65);
+    }
+    .nav-item-idle {
+      color: #CBD5E1;
+    }
+    .nav-item-idle:hover {
+      background-color: rgba(255, 255, 255, 0.09);
+      color: #FFFDF9;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#FED7AA] selection:text-[#7C2D12]">
+  <!-- Toast notification container (bottom-right so it never covers header KPIs) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Left Navigation Sidebar (Deep Petrol Teal + Orange Accents) -->
+    <aside class="lg:w-64 lg:shrink-0 bg-[#13323D] text-[#F8F3EC] border-b-4 lg:border-b-0 lg:border-r-4 border-[#EA580C] flex flex-col justify-between">
+      <div>
+        <!-- Brand Block -->
+        <div class="px-5 py-5 border-b border-[#24505F] flex items-center justify-between lg:block">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F97316] to-[#C2410C] text-white flex items-center justify-center shadow-md shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h6m-8 8l4-4h10a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <div>
+              <span class="block text-base font-extrabold tracking-tight text-white">TriageDesk AI</span>
+              <span class="block text-[11px] font-medium text-[#FDBA74]">Operations &amp; Counter Hub</span>
+            </div>
+          </div>
+
+          <button id="mobileMenuBtn" type="button" class="lg:hidden rounded-lg px-2.5 py-1.5 text-xs font-bold bg-[#1D4B5A] text-[#FDBA74] border border-[#2F687B]">
+            Menu
+          </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav id="sidebarNav" class="hidden lg:flex flex-col gap-1.5 p-4" aria-label="Primary Navigation">
+          <button type="button" data-route="/" class="nav-link nav-item-active flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Triage Console</span>
+            </span>
+          </button>
+
+          <button type="button" data-route="/queues" class="nav-link nav-item-idle flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>Team Queues</span>
+            </span>
+            <span id="navOpenBadge" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#1E4E5E] text-[#FDBA74]">0</span>
+          </button>
+
+          <button type="button" data-route="/analytics" class="nav-link nav-item-idle flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+              <span>Analytics &amp; SLA</span>
+            </span>
+          </button>
+
+          <button type="button" data-route="/batch" class="nav-link nav-item-idle flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span>Batch Import/Export</span>
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Bottom Sidebar SLA Legend -->
+      <div class="hidden lg:block p-4 m-4 rounded-xl bg-[#0F2831] border border-[#24505F] space-y-2">
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#FDBA74]">SLA Response Targets</p>
+        <div class="space-y-1.5 text-xs text-[#E2E8F0]">
+          <div class="flex justify-between"><span><strong class="text-[#FCA5A5]">P1</strong> Critical</span><span class="font-mono text-[#FDBA74]">15 min</span></div>
+          <div class="flex justify-between"><span><strong class="text-[#FDBA74]">P2</strong> High</span><span class="font-mono text-[#FDBA74]">1 hour</span></div>
+          <div class="flex justify-between"><span><strong class="text-[#FDE68A]">P3</strong> Medium</span><span class="font-mono text-[#CBD5E1]">4 hours</span></div>
+          <div class="flex justify-between"><span><strong class="text-[#99F6E4]">P4</strong> Low</span><span class="font-mono text-[#CBD5E1]">24 hours</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Global Header Bar (Teal + Warm Orange Border) -->
+      <header class="teal-header-strip px-5 sm:px-8 py-4 text-white">
+        <div class="max-w-7xl mx-auto flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Ticket Triage Assistant</h1>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EA580C]/25 border border-[#FB923C] px-2.5 py-0.5 text-[11px] font-bold text-[#FFEDD5]">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#FB923C] animate-pulse"></span>
+                Groq Fast Engine
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-[#CBD5E1] mt-0.5">
+              Multi-team support routing across Fast Food, E-Commerce &amp; Fintech desks
+            </p>
+          </div>
+
+          <!-- Colorful Live KPI Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="rounded-xl bg-[#0F2831]/80 border border-[#2F687B] px-3.5 py-2">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Total Triaged</p>
+              <p id="totalBadgeCount" class="text-sm font-extrabold text-white mt-0.5">0 tickets</p>
+            </div>
+            <div class="rounded-xl bg-[#EA580C]/20 border border-[#FB923C] px-3.5 py-2">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-[#FED7AA]">Urgent (P1+P2)</p>
+              <p id="urgentBadgeCount" class="text-sm font-extrabold text-[#FFEDD5] mt-0.5">0 tickets</p>
+            </div>
+            <div class="rounded-xl bg-[#0F2831]/80 border border-[#2F687B] px-3.5 py-2">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Resolved</p>
+              <p id="resolvedBadgeCount" class="text-sm font-extrabold text-[#5EEAD4] mt-0.5">0%</p>
+            </div>
+            <div class="rounded-xl bg-[#0F2831]/80 border border-[#2F687B] px-3.5 py-2">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Last Speed</p>
+              <p id="lastLatencyBadge" class="text-sm font-extrabold text-[#FDBA74] mt-0.5">Ready</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <!-- ==================== PAGE 1: TRIAGE CONSOLE (/) ==================== -->
+        <div id="page-console" class="space-y-6">
+          <!-- Input Section Card -->
+          <section class="sand-card rounded-2xl overflow-hidden">
+            <div class="px-6 py-3.5 bg-[#EFE5D7] border-b-2 border-[#C8B69F] flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-extrabold uppercase tracking-wider text-[#163844] flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-sm bg-[#EA580C]"></span>
+                Ticket Intake &amp; Live Batch Triage
+              </h2>
+              <!-- 1-click realistic quick-fill chips for presentations -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-[#57534E] mr-1">Quick test:</span>
+                <button type="button" data-sample="billing" class="quick-fill-btn rounded-lg bg-[#FFF1E6] hover:bg-[#FFE0C4] border border-[#FDBA74] px-2.5 py-1 text-[11px] font-bold text-[#9A3412] transition">Double Charge</button>
+                <button type="button" data-sample="bug" class="quick-fill-btn rounded-lg bg-[#EDE9FE] hover:bg-[#DDD6FE] border border-[#C4B5FD] px-2.5 py-1 text-[11px] font-bold text-[#5B21B6] transition">Checkout 500</button>
+                <button type="button" data-sample="food" class="quick-fill-btn rounded-lg bg-[#E0F2F1] hover:bg-[#B2DFDB] border border-[#80CBC4] px-2.5 py-1 text-[11px] font-bold text-[#0F766E] transition">Missing Food</button>
+                <button type="button" data-sample="account" class="quick-fill-btn rounded-lg bg-[#E0F2FE] hover:bg-[#BAE6FD] border border-[#7DD3FC] px-2.5 py-1 text-[11px] font-bold text-[#075985] transition">Hacked Alert</button>
+              </div>
+            </div>
+
+            <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+              <!-- Left Column: Single Ticket Input -->
+              <div class="flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <label for="ticketBodyInput" class="block text-sm font-extrabold text-[#163844]">
+                      Ticket text
+                    </label>
+                    <span id="charCounter" class="text-xs font-bold text-[#57534E]">0 / 2,000 characters</span>
+                  </div>
+                  <textarea
+                    id="ticketBodyInput"
+                    rows="6"
+                    maxlength="2000"
+                    placeholder="Hi, I was charged twice for my March subscription. Please refund one payment today, this is urgent.&#10;Order #10482"
+                    class="warm-field w-full rounded-xl px-4 py-3 text-sm placeholder-[#8C8275] transition resize-none leading-relaxed"
+                  ></textarea>
+                  <p class="text-[11px] text-[#57534E] mt-1.5">
+                    Press <kbd class="px-1.5 py-0.5 rounded bg-[#EFE5D7] border border-[#C8B69F] font-mono text-[10px] text-[#163844]">Ctrl</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-[#EFE5D7] border border-[#C8B69F] font-mono text-[10px] text-[#163844]">Enter</kbd> to submit immediately.
+                  </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 mt-4">
+                  <button
+                    id="triageSingleBtn"
+                    type="button"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-950/20 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/50 disabled:opacity-60 disabled:cursor-not-allowed transition"
+                  >
+                    <svg id="singleSpinner" class="hidden w-4 h-4 spinner" viewBox="0 0 24 24" fill="none">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                    <span id="triageSingleLabel">Triage ticket</span>
+                  </button>
+
+                  <button
+                    id="loadSamplesBtn"
+                    type="button"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#1D4B5A] bg-[#E6F1F4] hover:bg-[#D1E7ED] px-4 py-2 text-sm font-bold text-[#163844] focus:outline-none focus:ring-2 focus:ring-[#1D4B5A]/30 disabled:opacity-60 disabled:cursor-not-allowed transition"
+                  >
+                    <svg id="samplesSpinner" class="hidden w-4 h-4 spinner text-[#EA580C]" viewBox="0 0 24 24" fill="none">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                    <span id="loadSamplesLabel">Load sample tickets</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Right Column: CSV Batch Upload -->
+              <div class="flex flex-col">
+                <label class="block text-sm font-extrabold text-[#163844] mb-2">
+                  Or upload a CSV
+                </label>
+                <div
+                  id="csvDropzone"
+                  tabindex="0"
+                  role="button"
+                  aria-label="Upload CSV file of tickets"
+                  class="flex-1 min-h-[196px] rounded-xl border-2 border-dashed border-[#8FA8B2] bg-[#EFE5D7]/80 hover:border-[#EA580C] hover:bg-[#FFF0E3] transition cursor-pointer flex flex-col items-center justify-center p-6 text-center focus:outline-none focus:ring-2 focus:ring-[#EA580C]/40"
+                >
+                  <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+
+                  <div id="csvIdleState" class="flex flex-col items-center">
+                    <div class="w-12 h-12 rounded-2xl bg-[#163844] text-[#FDBA74] border-2 border-[#EA580C] flex items-center justify-center mb-3 shadow-sm">
+                      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+                      </svg>
+                    </div>
+                    <p class="text-sm font-extrabold text-[#163844]">Drop tickets.csv here</p>
+                    <p class="text-xs text-[#57534E] mt-1.5">
+                      columns: <code class="px-1.5 py-0.5 rounded bg-[#FBF8F3] border border-[#8FA8B2] text-[#163844] font-mono">id, subject, body</code>
+                    </p>
+                    <span class="mt-3 text-xs font-bold text-[#C2410C]">or click to browse file</span>
+                  </div>
+
+                  <div id="csvLoadingState" class="hidden flex-col items-center">
+                    <svg class="w-9 h-9 spinner text-[#EA580C] mb-3" viewBox="0 0 24 24" fill="none">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                    <p class="text-sm font-extrabold text-[#163844]">Processing CSV batch...</p>
+                    <p id="csvFileNameText" class="text-xs text-[#57534E] mt-1"></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Middle Section: Ticket Triage Assistant - Result & Analytics -->
+          <section aria-labelledby="resultSectionHeading" class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+              <h2 id="resultSectionHeading" class="text-xs font-extrabold uppercase tracking-wider text-[#163844] flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#EA580C]"></span>
+                Ticket Triage Assistant - Result
+              </h2>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+              <!-- Left Card: Latest / Selected Ticket Result Card -->
+              <div id="resultCard" class="sand-card rounded-2xl overflow-hidden flex flex-col">
+                <!-- Teal Header Accent matching Orange -->
+                <div class="px-6 py-3.5 bg-[#163844] text-white border-b-2 border-[#EA580C] flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-[#FDBA74]">Active Ticket Resolution</span>
+                  <span id="resultSlaChip" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white"></span>
+                </div>
+
+                <!-- Empty state -->
+                <div id="resultEmptyState" class="flex-1 flex flex-col items-center justify-center text-center py-12 px-6">
+                  <div class="w-12 h-12 rounded-2xl bg-[#FFF0E3] border-2 border-[#EA580C] text-[#EA580C] flex items-center justify-center mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                  </div>
+                  <p class="text-sm font-extrabold text-[#163844]">No ticket selected yet</p>
+                  <p class="text-xs text-[#57534E] mt-1.5 max-w-xs leading-relaxed">
+                    Submit a ticket above, upload a CSV, or click <strong class="text-[#C2410C]">Load sample tickets</strong> to inspect classification and drafted replies.
+                  </p>
+                </div>
+
+                <!-- Populated Result Content -->
+                <div id="resultContent" class="hidden flex-col flex-1 justify-between p-6 space-y-4">
+                  <div class="space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#D4C3B0]">
+                      <h3 id="resultTicketTitle" class="text-lg font-extrabold text-[#163844]">Ticket #10482</h3>
+                      <div class="flex items-center gap-2">
+                        <span id="resultStatusBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold"></span>
+                        <span id="resultTimestamp" class="text-xs font-semibold text-[#57534E] bg-[#EFE5D7] px-2.5 py-0.5 rounded-full border border-[#C8B69F]"></span>
+                      </div>
+                    </div>
+
+                    <!-- Pill Badges -->
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span id="badgeCategory" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold"></span>
+                      <span id="badgePriority" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold"></span>
+                      <span id="badgeSentiment" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold"></span>
+                    </div>
+
+                    <!-- Routing Line -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-[#7C2D12] bg-[#FFF0E3] rounded-xl px-3.5 py-2.5 border-2 border-[#FDBA74]">
+                      <div class="flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-lg bg-[#EA580C] text-white flex items-center justify-center shrink-0">
+                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                          </svg>
+                        </span>
+                        <span>Route to: <strong id="resultTeam" class="text-[#163844] font-extrabold">Payments team</strong></span>
+                      </div>
+
+                      <!-- Quick Desk Status Actions -->
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" data-status="In Progress" class="quick-status-btn rounded-lg bg-[#E6F1F4] hover:bg-[#CEE3EA] border border-[#8FA8B2] px-2.5 py-1 text-[11px] font-bold text-[#163844] transition">In Progress</button>
+                        <button type="button" data-status="Resolved" class="quick-status-btn rounded-lg bg-[#DCFCE7] hover:bg-[#BBF7D0] border border-[#86EFAC] px-2.5 py-1 text-[11px] font-bold text-[#166534] transition">Resolve</button>
+                      </div>
+                    </div>
+
+                    <!-- Original snippet preview (inner span avoids CSS line-clamp + padding vertical clip) -->
+                    <div class="bg-[#EFE5D7]/90 rounded-xl px-3.5 py-2.5 border border-[#C8B69F]">
+                      <p id="resultOriginalSnippet" class="text-xs text-[#44403C] line-clamp-2 leading-relaxed"></p>
+                    </div>
+
+                    <!-- Drafted reply box -->
+                    <div>
+                      <div class="flex items-center justify-between mb-1.5">
+                        <label for="draftedReplyBox" class="block text-sm font-extrabold text-[#163844]">Drafted reply</label>
+                        <span id="replySavedHint" class="text-xs text-[#0F766E] font-bold hidden">Saved to database</span>
+                      </div>
+                      <textarea
+                        id="draftedReplyBox"
+                        rows="5"
+                        maxlength="2000"
+                        class="warm-field w-full rounded-xl px-3.5 py-2.5 text-sm leading-relaxed transition resize-y"
+                      ></textarea>
+                    </div>
+
+                    <!-- Agent Internal Note -->
+                    <div>
+                      <div class="flex items-center justify-between mb-1">
+                        <label for="internalNoteInput" class="block text-xs font-extrabold text-[#57534E]">Internal desk / counter note (optional)</label>
+                        <button id="saveNoteBtn" type="button" class="text-[11px] font-bold text-[#C2410C] hover:underline">Save note</button>
+                      </div>
+                      <input
+                        id="internalNoteInput"
+                        type="text"
+                        maxlength="1000"
+                        placeholder="Add shift handoff note, refund ID, or courier reference..."
+                        class="warm-field w-full rounded-xl px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Action buttons -->
+                  <div class="flex items-center gap-2.5 pt-1">
+                    <button
+                      id="copyReplyBtn"
+                      type="button"
+                      class="inline-flex items-center gap-1.5 rounded-xl bg-[#163844] hover:bg-[#0F2831] px-4 py-2 text-xs font-bold text-white shadow-sm transition"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                      <span id="copyReplyLabel">Copy reply</span>
+                    </button>
+
+                    <button
+                      id="editReplyBtn"
+                      type="button"
+                      class="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#EA580C] bg-[#FFF0E3] hover:bg-[#FFE0C4] px-4 py-2 text-xs font-bold text-[#9A3412] transition"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      <span id="editReplyLabel">Edit</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Card: Live Analytics Dashboard -->
+              <div class="sand-card rounded-2xl overflow-hidden flex flex-col">
+                <div class="px-6 py-3.5 bg-[#163844] text-white border-b-2 border-[#EA580C] flex flex-wrap items-center justify-between gap-3">
+                  <h3 id="chartTitle" class="text-sm font-extrabold uppercase tracking-wider text-[#FDBA74]">Ticket volume by category</h3>
+                  <div class="inline-flex rounded-xl bg-[#0F2831] p-1 border border-[#2F687B]">
+                    <button
+                      id="tabCategory"
+                      type="button"
+                      class="px-3 py-1 rounded-lg text-xs font-bold bg-[#EA580C] text-white shadow-sm transition"
+                    >
+                      By Category
+                    </button>
+                    <button
+                      id="tabPriority"
+                      type="button"
+                      class="px-3 py-1 rounded-lg text-xs font-bold text-[#CBD5E1] hover:text-white transition"
+                    >
+                      By Priority (P1–P4)
+                    </button>
+                  </div>
+                </div>
+
+                <div class="p-6 flex-1 flex flex-col justify-center">
+                  <div class="relative min-h-[280px] max-h-[340px] w-full">
+                    <canvas id="triageChart"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Bottom Section: Results Table & Filters -->
+          <section class="sand-card rounded-2xl overflow-hidden">
+            <div class="p-5 border-b-2 border-[#C8B69F] bg-[#EFE5D7] flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+              <div>
+                <h2 class="text-base font-extrabold text-[#163844]">Triaged Tickets Queue</h2>
+                <p class="text-xs text-[#57534E] mt-0.5">Search, filter by classification or desk status, and click View / Reply</p>
+              </div>
+
+              <!-- Filter Bar -->
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  id="searchQueryInput"
+                  type="search"
+                  placeholder="Search ID or keyword..."
+                  class="warm-field rounded-xl px-3 py-2 text-xs font-semibold w-44"
+                />
+
+                <select id="filterCategory" aria-label="Filter by Category" class="warm-field rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer">
+                  <option value="">All Categories</option>
+                  <option value="Billing">Billing</option>
+                  <option value="Bug report">Bug report</option>
+                  <option value="Account">Account</option>
+                  <option value="Order/Delivery">Order/Delivery</option>
+                  <option value="Other">Other</option>
+                </select>
+
+                <select id="filterPriority" aria-label="Filter by Priority" class="warm-field rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer">
+                  <option value="">All Priorities</option>
+                  <option value="P1">P1 Critical</option>
+                  <option value="P2">P2 High</option>
+                  <option value="P3">P3 Medium</option>
+                  <option value="P4">P4 Low</option>
+                </select>
+
+                <select id="filterTeam" aria-label="Filter by Team" class="warm-field rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer">
+                  <option value="">All Teams</option>
+                  <option value="Payments team">Payments team</option>
+                  <option value="Engineering">Engineering</option>
+                  <option value="Account Support">Account Support</option>
+                  <option value="Operations">Operations</option>
+                  <option value="General Support">General Support</option>
+                </select>
+
+                <select id="filterStatus" aria-label="Filter by Status" class="warm-field rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer">
+                  <option value="">All Statuses</option>
+                  <option value="Open">Open</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Resolved">Resolved</option>
+                </select>
+
+                <button id="clearFiltersBtn" type="button" class="rounded-xl border border-[#8FA8B2] bg-[#FBF8F3] hover:bg-[#FFF0E3] hover:border-[#EA580C] px-3 py-2 text-xs font-bold text-[#163844] transition">
+                  Clear Filters
+                </button>
+
+                <button id="exportCsvBtn" type="button" class="rounded-xl bg-[#163844] hover:bg-[#0F2831] px-3.5 py-2 text-xs font-bold text-[#FDBA74] transition">
+                  Export CSV
+                </button>
+              </div>
+            </div>
+
+            <!-- Responsive Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#E6DAC8] border-b border-[#C8B69F] text-[11px] font-extrabold uppercase tracking-wider text-[#163844]">
+                    <th class="py-3 px-3">ID</th>
+                    <th class="py-3 px-3">Ticket Snippet</th>
+                    <th class="py-3 px-3">Category</th>
+                    <th class="py-3 px-3">Priority</th>
+                    <th class="py-3 px-3">Sentiment</th>
+                    <th class="py-3 px-3">Routed Team</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="ticketsTableBody" class="divide-y divide-[#DFD2C0] text-sm">
+                  <tr>
+                    <td colspan="8" class="py-10 text-center text-sm text-[#57534E]">Loading triaged tickets...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- ==================== PAGE 2: TEAM QUEUES & COUNTERS (/queues) ==================== -->
+        <div id="page-queues" class="hidden space-y-6">
+          <section class="sand-card rounded-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-[#163844] text-white border-b-2 border-[#EA580C] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 class="text-base font-extrabold text-white">Team Queues &amp; Counter Workbench</h2>
+                <p class="text-xs text-[#CBD5E1] mt-0.5">Dedicated workspace for support teams to claim, update status, add shift notes, and resolve tickets</p>
+              </div>
+              <div id="queueStatusFilterGroup" class="inline-flex rounded-xl bg-[#0F2831] p-1 border border-[#2F687B]">
+                <button type="button" data-qstatus="" class="qstatus-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EA580C] text-white transition">All</button>
+                <button type="button" data-qstatus="Open" class="qstatus-tab px-3 py-1.5 rounded-lg text-xs font-bold text-[#CBD5E1] hover:text-white transition">Open</button>
+                <button type="button" data-qstatus="In Progress" class="qstatus-tab px-3 py-1.5 rounded-lg text-xs font-bold text-[#CBD5E1] hover:text-white transition">In Progress</button>
+                <button type="button" data-qstatus="Resolved" class="qstatus-tab px-3 py-1.5 rounded-lg text-xs font-bold text-[#CBD5E1] hover:text-white transition">Resolved</button>
+              </div>
+            </div>
+
+            <!-- Team Pill Tabs -->
+            <div id="queueTeamTabs" class="px-6 py-3.5 bg-[#EFE5D7] border-b border-[#C8B69F] flex flex-wrap gap-2"></div>
+
+            <!-- Queue Cards Container -->
+            <div id="queueCardsContainer" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </section>
+        </div>
+
+        <!-- ==================== PAGE 3: ANALYTICS & SLA (/analytics) ==================== -->
+        <div id="page-analytics" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="sand-card rounded-2xl overflow-hidden">
+              <div class="px-5 py-3.5 bg-[#163844] text-white border-b-2 border-[#EA580C]">
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#FDBA74]">Workload by Routed Team</h3>
+              </div>
+              <div class="p-5 h-72"><canvas id="analyticsTeamChart"></canvas></div>
+            </div>
+
+            <div class="sand-card rounded-2xl overflow-hidden">
+              <div class="px-5 py-3.5 bg-[#163844] text-white border-b-2 border-[#EA580C]">
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#FDBA74]">Customer Sentiment Distribution</h3>
+              </div>
+              <div class="p-5 h-72"><canvas id="analyticsSentimentChart"></canvas></div>
+            </div>
+
+            <div class="sand-card rounded-2xl overflow-hidden">
+              <div class="px-5 py-3.5 bg-[#163844] text-white border-b-2 border-[#EA580C]">
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#FDBA74]">Priority Breakdown (P1–P4)</h3>
+              </div>
+              <div class="p-5 h-72"><canvas id="analyticsPriorityChart"></canvas></div>
+            </div>
+
+            <div class="sand-card rounded-2xl overflow-hidden flex flex-col">
+              <div class="px-5 py-3.5 bg-[#991B1B] text-white border-b-2 border-[#EA580C] flex items-center justify-between">
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#FEE2E2]">Urgent Escalation Watchlist (Open P1 &amp; P2)</h3>
+                <span id="watchlistCount" class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/20">0</span>
+              </div>
+              <div id="urgentWatchlistBody" class="p-4 space-y-2.5 flex-1 overflow-y-auto max-h-72"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== PAGE 4: BATCH IMPORT & EXPORT (/batch) ==================== -->
+        <div id="page-batch" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <section class="sand-card rounded-2xl overflow-hidden flex flex-col justify-between">
+              <div class="px-6 py-4 bg-[#163844] text-white border-b-2 border-[#EA580C]">
+                <h2 class="text-base font-extrabold text-white">Bulk CSV Triage Uploader</h2>
+                <p class="text-xs text-[#CBD5E1] mt-0.5">Concurrent processing with Semaphore(5) + automatic Pydantic retry</p>
+              </div>
+              <div class="p-6 space-y-4 flex-1 flex flex-col justify-between">
+                <div id="batchDropzone" tabindex="0" role="button" class="rounded-xl border-2 border-dashed border-[#8FA8B2] bg-[#EFE5D7] hover:border-[#EA580C] hover:bg-[#FFF0E3] transition cursor-pointer p-8 text-center">
+                  <input id="batchCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
+                  <p class="text-sm font-extrabold text-[#163844]">Drop a support CSV here or click to select</p>
+                  <p class="text-xs text-[#57534E] mt-1">Required header columns: <code class="px-1.5 py-0.5 rounded bg-[#FBF8F3] border border-[#8FA8B2]">id, subject, body</code></p>
+                </div>
+
+                <div class="rounded-xl bg-[#FFF0E3] border border-[#FDBA74] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <p class="text-xs font-extrabold text-[#9A3412]">Need a test CSV file for live demo?</p>
+                    <p class="text-[11px] text-[#7C2D12]">Download 10 realistic sample tickets formatted for instant upload.</p>
+                  </div>
+                  <a href="/api/sample-csv" class="inline-flex items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#C2410C] px-4 py-2 text-xs font-bold text-white shadow-sm shrink-0 transition">
+                    Download Demo CSV
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <section class="sand-card rounded-2xl overflow-hidden flex flex-col justify-between">
+              <div class="px-6 py-4 bg-[#163844] text-white border-b-2 border-[#EA580C]">
+                <h2 class="text-base font-extrabold text-white">Operations Reporting &amp; Export</h2>
+                <p class="text-xs text-[#CBD5E1] mt-0.5">Export triaged records, assigned teams, statuses, and agent notes</p>
+              </div>
+              <div class="p-6 space-y-4 flex-1 flex flex-col justify-between">
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="rounded-xl bg-[#EFE5D7] border border-[#C8B69F] p-4">
+                    <p class="text-xs font-bold text-[#57534E]">Total Stored Records</p>
+                    <p id="batchTotalStat" class="text-2xl font-extrabold text-[#163844] mt-1">0</p>
+                  </div>
+                  <div class="rounded-xl bg-[#E6F1F4] border border-[#8FA8B2] p-4">
+                    <p class="text-xs font-bold text-[#163844]">Open Backlog</p>
+                    <p id="batchOpenStat" class="text-2xl font-extrabold text-[#EA580C] mt-1">0</p>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap gap-3">
+                  <a href="/api/tickets/export" class="inline-flex items-center gap-2 rounded-xl bg-[#163844] hover:bg-[#0F2831] px-5 py-2.5 text-sm font-bold text-[#FDBA74] shadow-sm transition">
+                    Download Full CSV Report
+                  </a>
+                  <button id="batchLoadSamplesBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border-2 border-[#EA580C] bg-[#FFF0E3] hover:bg-[#FFE0C4] px-4 py-2.5 text-sm font-bold text-[#9A3412] transition">
+                    Triage 5 More Samples
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const PRIORITY_LABELS = {
+      P1: "P1 Critical",
+      P2: "P2 High",
+      P3: "P3 Medium",
+      P4: "P4 Low",
+    };
+
+    const SLA_TARGETS = {
+      P1: "SLA: 15m",
+      P2: "SLA: 1h",
+      P3: "SLA: 4h",
+      P4: "SLA: 24h",
+    };
+
+    const CATEGORY_COLORS = {
+      "Billing": "bg-[#FFF0E3] text-[#C2410C] border border-[#FDBA74]",
+      "Bug report": "bg-[#EDE9FE] text-[#5B21B6] border border-[#C4B5FD]",
+      "Account": "bg-[#E0F2FE] text-[#075985] border border-[#7DD3FC]",
+      "Order/Delivery": "bg-[#CCFBF1] text-[#0F766E] border border-[#5EEAD4]",
+      "Other": "bg-[#EFE5D7] text-[#44403C] border border-[#C8B69F]",
+    };
+
+    const PRIORITY_COLORS = {
+      "P1": "bg-[#FEE2E2] text-[#B91C1C] border border-[#F87171]",
+      "P2": "bg-[#FFEDD5] text-[#C2410C] border border-[#FB923C]",
+      "P3": "bg-[#FEF3C7] text-[#92400E] border border-[#FBBF24]",
+      "P4": "bg-[#E6F1F4] text-[#163844] border border-[#8FA8B2]",
+    };
+
+    const SENTIMENT_COLORS = {
+      "Angry": "bg-[#FFE4E6] text-[#BE123C] border border-[#FDA4AF]",
+      "Frustrated": "bg-[#FEF3C7] text-[#B45309] border border-[#FCD34D]",
+      "Neutral": "bg-[#EFE5D7] text-[#44403C] border border-[#C8B69F]",
+      "Positive": "bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]",
+    };
+
+    const STATUS_COLORS = {
+      "Open": "bg-[#FFF0E3] text-[#C2410C] border border-[#FDBA74]",
+      "In Progress": "bg-[#E0F2FE] text-[#0369A1] border border-[#7DD3FC]",
+      "Resolved": "bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]",
+    };
+
+    const QUICK_SAMPLES = {
+      billing: "Hi, I was charged twice for my March subscription ($29.99 x 2). Please refund one payment today, this is urgent.\nOrder #10482",
+      bug: "CRITICAL: Whenever any customer clicks Place Order on our store, checkout crashes with HTTP 500 Internal Server Error. Zero orders are completing!",
+      food: "Our $280 office catering order #FF-909 was marked delivered 20 minutes ago but never arrived at reception! 25 guests are waiting right now.",
+      account: "SECURITY ALERT! Someone logged into my fintech wallet from another country and tried changing my recovery email. Freeze my account immediately!",
+    };
+
+    const TEAMS_LIST = ["Payments team", "Engineering", "Account Support", "Operations", "General Support"];
+
+    const state = {
+      currentRoute: "/",
+      tickets: [],
+      allTickets: [],
+      stats: {
+        total: 0,
+        by_category: { "Billing": 0, "Bug report": 0, "Account": 0, "Order/Delivery": 0, "Other": 0 },
+        by_priority: { "P1": 0, "P2": 0, "P3": 0, "P4": 0 },
+        by_sentiment: { "Angry": 0, "Frustrated": 0, "Neutral": 0, "Positive": 0 },
+        by_team: { "Payments team": 0, "Engineering": 0, "Account Support": 0, "Operations": 0, "General Support": 0 },
+        by_status: { "Open": 0, "In Progress": 0, "Resolved": 0 },
+      },
+      selectedTicket: null,
+      chartMode: "category",
+      charts: { main: null, team: null, sentiment: null, priority: null },
+      queueTeamFilter: "",
+      queueStatusFilter: "",
+      isReplyDirty: false,
+      isEditActive: false,
+    };
+
+    const els = {
+      sidebarNav: document.getElementById("sidebarNav"),
+      mobileMenuBtn: document.getElementById("mobileMenuBtn"),
+      navOpenBadge: document.getElementById("navOpenBadge"),
+      ticketBodyInput: document.getElementById("ticketBodyInput"),
+      charCounter: document.getElementById("charCounter"),
+      triageSingleBtn: document.getElementById("triageSingleBtn"),
+      singleSpinner: document.getElementById("singleSpinner"),
+      triageSingleLabel: document.getElementById("triageSingleLabel"),
+      loadSamplesBtn: document.getElementById("loadSamplesBtn"),
+      samplesSpinner: document.getElementById("samplesSpinner"),
+      loadSamplesLabel: document.getElementById("loadSamplesLabel"),
+      csvDropzone: document.getElementById("csvDropzone"),
+      csvFileInput: document.getElementById("csvFileInput"),
+      csvIdleState: document.getElementById("csvIdleState"),
+      csvLoadingState: document.getElementById("csvLoadingState"),
+      csvFileNameText: document.getElementById("csvFileNameText"),
+      totalBadgeCount: document.getElementById("totalBadgeCount"),
+      urgentBadgeCount: document.getElementById("urgentBadgeCount"),
+      resolvedBadgeCount: document.getElementById("resolvedBadgeCount"),
+      lastLatencyBadge: document.getElementById("lastLatencyBadge"),
+      resultEmptyState: document.getElementById("resultEmptyState"),
+      resultContent: document.getElementById("resultContent"),
+      resultTicketTitle: document.getElementById("resultTicketTitle"),
+      resultStatusBadge: document.getElementById("resultStatusBadge"),
+      resultSlaChip: document.getElementById("resultSlaChip"),
+      resultTimestamp: document.getElementById("resultTimestamp"),
+      badgeCategory: document.getElementById("badgeCategory"),
+      badgePriority: document.getElementById("badgePriority"),
+      badgeSentiment: document.getElementById("badgeSentiment"),
+      resultTeam: document.getElementById("resultTeam"),
+      resultOriginalSnippet: document.getElementById("resultOriginalSnippet"),
+      draftedReplyBox: document.getElementById("draftedReplyBox"),
+      internalNoteInput: document.getElementById("internalNoteInput"),
+      saveNoteBtn: document.getElementById("saveNoteBtn"),
+      replySavedHint: document.getElementById("replySavedHint"),
+      copyReplyBtn: document.getElementById("copyReplyBtn"),
+      copyReplyLabel: document.getElementById("copyReplyLabel"),
+      editReplyBtn: document.getElementById("editReplyBtn"),
+      editReplyLabel: document.getElementById("editReplyLabel"),
+      chartTitle: document.getElementById("chartTitle"),
+      tabCategory: document.getElementById("tabCategory"),
+      tabPriority: document.getElementById("tabPriority"),
+      searchQueryInput: document.getElementById("searchQueryInput"),
+      filterCategory: document.getElementById("filterCategory"),
+      filterPriority: document.getElementById("filterPriority"),
+      filterTeam: document.getElementById("filterTeam"),
+      filterStatus: document.getElementById("filterStatus"),
+      clearFiltersBtn: document.getElementById("clearFiltersBtn"),
+      exportCsvBtn: document.getElementById("exportCsvBtn"),
+      ticketsTableBody: document.getElementById("ticketsTableBody"),
+      queueTeamTabs: document.getElementById("queueTeamTabs"),
+      queueCardsContainer: document.getElementById("queueCardsContainer"),
+      urgentWatchlistBody: document.getElementById("urgentWatchlistBody"),
+      watchlistCount: document.getElementById("watchlistCount"),
+      batchDropzone: document.getElementById("batchDropzone"),
+      batchCsvInput: document.getElementById("batchCsvInput"),
+      batchTotalStat: document.getElementById("batchTotalStat"),
+      batchOpenStat: document.getElementById("batchOpenStat"),
+      batchLoadSamplesBtn: document.getElementById("batchLoadSamplesBtn"),
+      toastContainer: document.getElementById("toastContainer"),
+    };
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text == null ? "" : String(text);
+      return div.innerHTML;
+    }
+
+    function showToast(message, type = "info") {
+      const palette = {
+        success: "bg-[#163844] text-[#FFFDF9] border-[#EA580C]",
+        error: "bg-[#991B1B] text-white border-[#F87171]",
+        info: "bg-[#231F20] text-[#FFFDF9] border-[#EA580C]",
+      };
+      const toast = document.createElement("div");
+      toast.className = `pointer-events-auto rounded-xl border-l-4 px-4 py-3 text-sm font-semibold shadow-xl transition-opacity duration-300 ${palette[type] || palette.info}`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    async function extractErrorMessage(res) {
+      try {
+        const data = await res.json();
+        if (typeof data.detail === "string") return data.detail;
+        if (Array.isArray(data.detail) && data.detail.length > 0) {
+          return data.detail.map((d) => d.msg || JSON.stringify(d)).join("; ");
+        }
+        return JSON.stringify(data);
+      } catch {
+        return `Request failed (${res.status})`;
+      }
+    }
+
+    // ==================== MULTI-PAGE ROUTER ====================
+    const ROUTE_PAGES = {
+      "/": "page-console",
+      "/queues": "page-queues",
+      "/analytics": "page-analytics",
+      "/batch": "page-batch",
+    };
+
+    function navigateTo(route, pushHistory = true) {
+      const normalized = ROUTE_PAGES[route] ? route : "/";
+      state.currentRoute = normalized;
+      if (pushHistory && window.location.pathname !== normalized) {
+        window.history.pushState({}, "", normalized);
+      }
+
+      Object.entries(ROUTE_PAGES).forEach(([path, elId]) => {
+        document.getElementById(elId).classList.toggle("hidden", path !== normalized);
+      });
+
+      document.querySelectorAll(".nav-link").forEach((btn) => {
+        const isCurrent = btn.getAttribute("data-route") === normalized;
+        btn.classList.toggle("nav-item-active", isCurrent);
+        btn.classList.toggle("nav-item-idle", !isCurrent);
+      });
+
+      if (normalized === "/queues") renderQueuesView();
+      if (normalized === "/analytics") renderAnalyticsPage();
+      if (normalized === "/batch") renderBatchStats();
+    }
+
+    function updateCharCounter() {
+      if (els.ticketBodyInput.value.length > 2000) {
+        els.ticketBodyInput.value = els.ticketBodyInput.value.slice(0, 2000);
+      }
+      const len = els.ticketBodyInput.value.length;
+      els.charCounter.textContent = `${len.toLocaleString()} / 2,000 characters`;
+      els.charCounter.className = "text-xs font-bold " + (
+        len >= 2000 ? "text-[#B91C1C]" : len >= 1800 ? "text-[#C2410C]" : "text-[#57534E]"
+      );
+    }
+
+    function setSingleLoading(loading) {
+      els.triageSingleBtn.disabled = loading;
+      els.loadSamplesBtn.disabled = loading;
+      els.singleSpinner.classList.toggle("hidden", !loading);
+      els.triageSingleLabel.textContent = loading ? "Triaging..." : "Triage ticket";
+    }
+
+    function setSamplesLoading(loading) {
+      els.triageSingleBtn.disabled = loading;
+      els.loadSamplesBtn.disabled = loading;
+      els.samplesSpinner.classList.toggle("hidden", !loading);
+      els.loadSamplesLabel.textContent = loading ? "Triaging 5 samples..." : "Load sample tickets";
+    }
+
+    function setCsvLoading(loading, filename = "") {
+      els.csvDropzone.classList.toggle("pointer-events-none", loading);
+      els.csvDropzone.classList.toggle("opacity-80", loading);
+      els.csvIdleState.classList.toggle("hidden", loading);
+      els.csvLoadingState.classList.toggle("hidden", !loading);
+      els.csvLoadingState.classList.toggle("flex", loading);
+      els.csvFileNameText.textContent = filename;
+    }
+
+    function formatTicketHeader(ticketRef) {
+      const cleaned = String(ticketRef || "").replace(/^#+/, "");
+      return `Ticket #${cleaned}`;
+    }
+
+    function formatTimestamp(isoString) {
+      if (!isoString) return "";
+      const dt = new Date(isoString);
+      if (Number.isNaN(dt.getTime())) return "";
+      return dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function renderSelectedTicket(ticket) {
+      state.selectedTicket = ticket;
+      state.isReplyDirty = false;
+      state.isEditActive = false;
+      els.editReplyLabel.textContent = "Edit";
+      els.replySavedHint.classList.add("hidden");
+
+      if (!ticket) {
+        els.resultEmptyState.classList.remove("hidden");
+        els.resultContent.classList.add("hidden");
+        els.resultContent.classList.remove("flex");
+        els.resultSlaChip.classList.add("hidden");
+        return;
+      }
+
+      els.resultEmptyState.classList.add("hidden");
+      els.resultContent.classList.remove("hidden");
+      els.resultContent.classList.add("flex");
+
+      els.resultTicketTitle.textContent = formatTicketHeader(ticket.ticket_ref);
+      els.resultTimestamp.textContent = formatTimestamp(ticket.created_at);
+      els.resultSlaChip.textContent = SLA_TARGETS[ticket.priority] || "SLA: 4h";
+      els.resultSlaChip.classList.remove("hidden");
+
+      const statusVal = ticket.status || "Open";
+      els.resultStatusBadge.textContent = statusVal;
+      els.resultStatusBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${STATUS_COLORS[statusVal] || STATUS_COLORS.Open}`;
+
+      els.badgeCategory.textContent = ticket.category;
+      els.badgeCategory.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${CATEGORY_COLORS[ticket.category] || ""}`;
+
+      els.badgePriority.textContent = PRIORITY_LABELS[ticket.priority] || ticket.priority;
+      els.badgePriority.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${PRIORITY_COLORS[ticket.priority] || ""}`;
+
+      els.badgeSentiment.textContent = ticket.sentiment;
+      els.badgeSentiment.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${SENTIMENT_COLORS[ticket.sentiment] || ""}`;
+
+      els.resultTeam.textContent = ticket.team;
+      const snippetSource = ticket.subject ? `${ticket.subject} — ${ticket.body}` : ticket.body;
+      els.resultOriginalSnippet.textContent = snippetSource;
+      els.draftedReplyBox.value = ticket.drafted_reply || "";
+      els.internalNoteInput.value = ticket.internal_note || "";
+
+      renderTable();
+    }
+
+    async function patchTicket(ticketId, payload, toastMsg = null) {
+      const res = await fetch(`/api/tickets/${ticketId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(await extractErrorMessage(res));
+      const updated = await res.json();
+
+      const idx1 = state.tickets.findIndex((t) => t.id === updated.id);
+      if (idx1 !== -1) state.tickets[idx1] = updated;
+      const idx2 = state.allTickets.findIndex((t) => t.id === updated.id);
+      if (idx2 !== -1) state.allTickets[idx2] = updated;
+
+      if (state.selectedTicket && state.selectedTicket.id === updated.id) {
+        renderSelectedTicket(updated);
+      }
+      await fetchStats();
+      if (state.currentRoute === "/queues") renderQueuesView();
+      if (state.currentRoute === "/analytics") renderAnalyticsPage();
+      renderTable();
+      if (toastMsg) showToast(toastMsg, "success");
+      return updated;
+    }
+
+    async function saveReplyIfDirty(showSuccessToast = false) {
+      if (!state.selectedTicket || !state.isReplyDirty) return;
+      const newReply = els.draftedReplyBox.value.trim();
+      if (!newReply) {
+        showToast("Drafted reply cannot be empty.", "error");
+        return;
+      }
+      try {
+        await patchTicket(state.selectedTicket.id, { drafted_reply: newReply });
+        state.isReplyDirty = false;
+        state.isEditActive = false;
+        els.editReplyLabel.textContent = "Edit";
+        els.replySavedHint.classList.remove("hidden");
+        if (showSuccessToast) showToast("Drafted reply updated.", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function updateKpiStrip() {
+      const total = state.stats.total || 0;
+      const urgent = (state.stats.by_priority.P1 || 0) + (state.stats.by_priority.P2 || 0);
+      const resolved = (state.stats.by_status && state.stats.by_status.Resolved) || 0;
+      const openCount = (state.stats.by_status && state.stats.by_status.Open) || 0;
+      const rate = total > 0 ? Math.round((resolved / total) * 100) : 0;
+
+      els.totalBadgeCount.textContent = `${total} ticket${total === 1 ? "" : "s"}`;
+      els.urgentBadgeCount.textContent = `${urgent} ticket${urgent === 1 ? "" : "s"}`;
+      els.resolvedBadgeCount.textContent = `${rate}% (${resolved}/${total})`;
+      els.navOpenBadge.textContent = String(openCount);
+    }
+
+    function renderMainChart() {
+      const ctx = document.getElementById("triageChart").getContext("2d");
+      const isCat = state.chartMode === "category";
+
+      els.chartTitle.textContent = isCat
+        ? "Ticket volume by category"
+        : "Ticket volume by priority (P1–P4)";
+
+      els.tabCategory.className = isCat
+        ? "px-3 py-1 rounded-lg text-xs font-bold bg-[#EA580C] text-white shadow-sm transition"
+        : "px-3 py-1 rounded-lg text-xs font-bold text-[#CBD5E1] hover:text-white transition";
+
+      els.tabPriority.className = !isCat
+        ? "px-3 py-1 rounded-lg text-xs font-bold bg-[#EA580C] text-white shadow-sm transition"
+        : "px-3 py-1 rounded-lg text-xs font-bold text-[#CBD5E1] hover:text-white transition";
+
+      const sourceMap = isCat ? state.stats.by_category : state.stats.by_priority;
+      const labels = isCat
+        ? Object.keys(sourceMap)
+        : Object.keys(sourceMap).map((k) => PRIORITY_LABELS[k] || k);
+      const values = Object.values(sourceMap);
+      const colors = isCat
+        ? ["#EA580C", "#7C3AED", "#0284C7", "#0F766E", "#64748B"]
+        : ["#DC2626", "#EA580C", "#D97706", "#1D4B5A"];
+
+      if (state.charts.main) {
+        state.charts.main.data.labels = labels;
+        state.charts.main.data.datasets[0].data = values;
+        state.charts.main.data.datasets[0].backgroundColor = colors;
+        state.charts.main.update();
+        return;
+      }
+
+      state.charts.main = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{ label: "Tickets", data: values, backgroundColor: colors, borderRadius: 8, barThickness: 24 }],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#163844",
+              titleColor: "#FDBA74",
+              bodyColor: "#FFFDF9",
+              padding: 10,
+              cornerRadius: 8,
+            },
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, color: "#57534E" }, grid: { color: "#DFD2C0" } },
+            y: { ticks: { color: "#163844", font: { weight: "700", size: 12 } }, grid: { display: false } },
+          },
+        },
+      });
+    }
+
+    function renderTable() {
+      if (!state.tickets.length) {
+        els.ticketsTableBody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-10 text-center text-sm text-[#57534E]">
+              No tickets match the current view. Submit a ticket or click <strong class="text-[#C2410C]">Load sample tickets</strong> above.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      els.ticketsTableBody.innerHTML = state.tickets.map((ticket) => {
+        const isSelected = state.selectedTicket && state.selectedTicket.id === ticket.id;
+        const snippetRaw = ticket.subject ? `${ticket.subject}: ${ticket.body}` : ticket.body;
+        const snippet = snippetRaw.length > 62 ? snippetRaw.slice(0, 62) + "..." : snippetRaw;
+        const statusVal = ticket.status || "Open";
+
+        return `
+          <tr class="${isSelected ? "bg-[#FFF0E3]" : "hover:bg-[#EFE5D7]/60"} transition">
+            <td class="py-3 px-3 font-mono text-xs font-extrabold text-[#163844] whitespace-nowrap">
+              #${escapeHtml(ticket.ticket_ref)}
+            </td>
+            <td class="py-3 px-3 text-xs text-[#44403C] max-w-[230px]">${escapeHtml(snippet)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${CATEGORY_COLORS[ticket.category] || ""}">
+                ${escapeHtml(ticket.category)}
+              </span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${PRIORITY_COLORS[ticket.priority] || ""}">
+                ${escapeHtml(PRIORITY_LABELS[ticket.priority] || ticket.priority)}
+              </span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${SENTIMENT_COLORS[ticket.sentiment] || ""}">
+                ${escapeHtml(ticket.sentiment)}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-xs font-bold text-[#163844] whitespace-nowrap">${escapeHtml(ticket.team)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${STATUS_COLORS[statusVal] || STATUS_COLORS.Open}">
+                ${escapeHtml(statusVal)}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              <button
+                type="button"
+                data-ticket-id="${ticket.id}"
+                class="view-reply-btn inline-flex items-center rounded-lg border border-[#1D4B5A] bg-[#E6F1F4] px-2.5 py-1 text-xs font-bold text-[#163844] hover:bg-[#EA580C] hover:text-white hover:border-[#EA580C] transition"
+              >
+                View / Reply
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".view-reply-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.getAttribute("data-ticket-id"));
+          const found = state.tickets.find((t) => t.id === id);
+          if (found) {
+            renderSelectedTicket(found);
+            document.getElementById("resultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
+      });
+    }
+
+    // ==================== PAGE 2: TEAM QUEUES ====================
+    function renderQueuesView() {
+      const teamCounts = { "": state.allTickets.length };
+      TEAMS_LIST.forEach((team) => {
+        teamCounts[team] = state.allTickets.filter((t) => t.team === team).length;
+      });
+
+      const tabOptions = ["", ...TEAMS_LIST];
+      els.queueTeamTabs.innerHTML = tabOptions.map((team) => {
+        const active = state.queueTeamFilter === team;
+        const label = team || "All Desks";
+        return `
+          <button
+            type="button"
+            data-qteam="${escapeHtml(team)}"
+            class="qteam-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+              active
+                ? "bg-[#EA580C] text-white border-[#C2410C] shadow-sm"
+                : "bg-[#FBF8F3] text-[#163844] border-[#8FA8B2] hover:bg-[#FFF0E3] hover:border-[#EA580C]"
+            }"
+          >
+            ${escapeHtml(label)} <span class="ml-1 opacity-85">(${teamCounts[team] || 0})</span>
+          </button>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".qteam-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.queueTeamFilter = btn.getAttribute("data-qteam") || "";
+          renderQueuesView();
+        });
+      });
+
+      const filtered = state.allTickets.filter((t) => {
+        if (state.queueTeamFilter && t.team !== state.queueTeamFilter) return false;
+        if (state.queueStatusFilter && (t.status || "Open") !== state.queueStatusFilter) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        els.queueCardsContainer.innerHTML = `
+          <div class="col-span-full py-12 text-center text-sm text-[#57534E]">
+            No tickets in this queue filter. Switch team tabs or load sample tickets from Triage Console.
+          </div>
+        `;
+        return;
+      }
+
+      els.queueCardsContainer.innerHTML = filtered.map((t) => {
+        const statusVal = t.status || "Open";
+        return `
+          <div class="rounded-2xl bg-[#FBF8F3] border-2 border-[#C8B69F] p-5 flex flex-col justify-between gap-3 shadow-sm">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-sm font-extrabold text-[#163844]">#${escapeHtml(t.ticket_ref)}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${PRIORITY_COLORS[t.priority] || ""}">${escapeHtml(PRIORITY_LABELS[t.priority] || t.priority)}</span>
+                  <span class="text-[11px] font-bold text-[#57534E] bg-[#EFE5D7] px-2 py-0.5 rounded-full">${escapeHtml(SLA_TARGETS[t.priority] || "")}</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${STATUS_COLORS[statusVal] || ""}">${escapeHtml(statusVal)}</span>
+              </div>
+
+              <p class="text-xs font-bold text-[#163844]">${escapeHtml(t.team)} · ${escapeHtml(t.category)} · ${escapeHtml(t.sentiment)}</p>
+              <div class="bg-[#EFE5D7]/70 rounded-xl p-3 border border-[#D4C3B0]">
+                <p class="text-xs text-[#44403C] line-clamp-3 leading-relaxed">${escapeHtml(t.subject ? `${t.subject} — ${t.body}` : t.body)}</p>
+              </div>
+              ${t.internal_note ? `<p class="text-[11px] text-[#9A3412] bg-[#FFF0E3] rounded-lg px-2.5 py-1.5 border border-[#FDBA74]"><strong>Note:</strong> ${escapeHtml(t.internal_note)}</p>` : ""}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DFD2C0]">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-qid="${t.id}" data-newstatus="Open" class="qaction-status rounded-lg px-2.5 py-1 text-[11px] font-bold border border-[#FDBA74] bg-[#FFF0E3] text-[#9A3412] hover:bg-[#FFE0C4] transition">Open</button>
+                <button type="button" data-qid="${t.id}" data-newstatus="In Progress" class="qaction-status rounded-lg px-2.5 py-1 text-[11px] font-bold border border-[#7DD3FC] bg-[#E0F2FE] text-[#0369A1] hover:bg-[#BAE6FD] transition">In Progress</button>
+                <button type="button" data-qid="${t.id}" data-newstatus="Resolved" class="qaction-status rounded-lg px-2.5 py-1 text-[11px] font-bold border border-[#86EFAC] bg-[#DCFCE7] text-[#166534] hover:bg-[#BBF7D0] transition">Resolve</button>
+              </div>
+              <button type="button" data-open-console="${t.id}" class="qaction-open rounded-lg bg-[#163844] hover:bg-[#0F2831] px-3 py-1.5 text-[11px] font-bold text-[#FDBA74] transition">
+                Reply in Console
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".qaction-status").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = Number(btn.getAttribute("data-qid"));
+          const nextStatus = btn.getAttribute("data-newstatus");
+          try {
+            await patchTicket(id, { status: nextStatus }, `Ticket moved to ${nextStatus}.`);
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+      });
+
+      document.querySelectorAll(".qaction-open").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.getAttribute("data-open-console"));
+          const found = state.allTickets.find((t) => t.id === id);
+          if (found) {
+            renderSelectedTicket(found);
+            navigateTo("/");
+            document.getElementById("resultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
+      });
+    }
+
+    // ==================== PAGE 3: ANALYTICS & SLA ====================
+    function renderAnalyticsPage() {
+      const teamCtx = document.getElementById("analyticsTeamChart").getContext("2d");
+      const teamLabels = Object.keys(state.stats.by_team || {});
+      const teamVals = Object.values(state.stats.by_team || {});
+      if (state.charts.team) {
+        state.charts.team.data.labels = teamLabels;
+        state.charts.team.data.datasets[0].data = teamVals;
+        state.charts.team.update();
+      } else {
+        state.charts.team = new Chart(teamCtx, {
+          type: "bar",
+          data: { labels: teamLabels, datasets: [{ data: teamVals, backgroundColor: ["#EA580C", "#7C3AED", "#0284C7", "#0F766E", "#57534E"], borderRadius: 8 }] },
+          options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } } } },
+        });
+      }
+
+      const sentCtx = document.getElementById("analyticsSentimentChart").getContext("2d");
+      const sentLabels = Object.keys(state.stats.by_sentiment || {});
+      const sentVals = Object.values(state.stats.by_sentiment || {});
+      if (state.charts.sentiment) {
+        state.charts.sentiment.data.labels = sentLabels;
+        state.charts.sentiment.data.datasets[0].data = sentVals;
+        state.charts.sentiment.update();
+      } else {
+        state.charts.sentiment = new Chart(sentCtx, {
+          type: "doughnut",
+          data: { labels: sentLabels, datasets: [{ data: sentVals, backgroundColor: ["#E11D48", "#F59E0B", "#64748B", "#16A34A"], borderWidth: 2, borderColor: "#F7F1E8" }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right" } } },
+        });
+      }
+
+      const prioCtx = document.getElementById("analyticsPriorityChart").getContext("2d");
+      const prioLabels = Object.keys(state.stats.by_priority || {}).map((k) => PRIORITY_LABELS[k] || k);
+      const prioVals = Object.values(state.stats.by_priority || {});
+      if (state.charts.priority) {
+        state.charts.priority.data.labels = prioLabels;
+        state.charts.priority.data.datasets[0].data = prioVals;
+        state.charts.priority.update();
+      } else {
+        state.charts.priority = new Chart(prioCtx, {
+          type: "bar",
+          data: { labels: prioLabels, datasets: [{ data: prioVals, backgroundColor: ["#DC2626", "#EA580C", "#D97706", "#1D4B5A"], borderRadius: 8 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } } } },
+        });
+      }
+
+      const urgentOpen = state.allTickets.filter((t) => (t.priority === "P1" || t.priority === "P2") && (t.status || "Open") !== "Resolved");
+      els.watchlistCount.textContent = String(urgentOpen.length);
+      if (!urgentOpen.length) {
+        els.urgentWatchlistBody.innerHTML = `<p class="text-xs text-[#57534E] text-center py-10">No unresolved P1/P2 escalations right now.</p>`;
+      } else {
+        els.urgentWatchlistBody.innerHTML = urgentOpen.map((t) => `
+          <div class="rounded-xl bg-[#FBF8F3] border border-[#FCA5A5] px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-[#163844]">#${escapeHtml(t.ticket_ref)} · <span class="text-[#B91C1C]">${escapeHtml(PRIORITY_LABELS[t.priority])}</span> · ${escapeHtml(t.team)}</p>
+              <p class="text-xs text-[#57534E] truncate">${escapeHtml(t.subject || t.body)}</p>
+            </div>
+            <button type="button" data-watch-id="${t.id}" class="watch-open-btn shrink-0 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] px-2.5 py-1 text-[11px] font-bold text-white">Inspect</button>
+          </div>
+        `).join("");
+
+        document.querySelectorAll(".watch-open-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = Number(btn.getAttribute("data-watch-id"));
+            const found = state.allTickets.find((t) => t.id === id);
+            if (found) {
+              renderSelectedTicket(found);
+              navigateTo("/");
+            }
+          });
+        });
+      }
+    }
+
+    function renderBatchStats() {
+      const total = state.stats.total || 0;
+      const openCnt = (state.stats.by_status && state.stats.by_status.Open) || 0;
+      els.batchTotalStat.textContent = String(total);
+      els.batchOpenStat.textContent = String(openCnt);
+    }
+
+    // ==================== DATA FETCHING & ACTIONS ====================
+    async function fetchTickets() {
+      const params = new URLSearchParams();
+      if (els.filterCategory.value) params.set("category", els.filterCategory.value);
+      if (els.filterPriority.value) params.set("priority", els.filterPriority.value);
+      if (els.filterTeam.value) params.set("team", els.filterTeam.value);
+      if (els.filterStatus.value) params.set("status", els.filterStatus.value);
+      if (els.searchQueryInput.value.trim()) params.set("q", els.searchQueryInput.value.trim());
+
+      const query = params.toString();
+      const [filteredRes, allRes] = await Promise.all([
+        fetch(`/api/tickets${query ? `?${query}` : ""}`),
+        query ? fetch("/api/tickets") : Promise.resolve(null),
+      ]);
+      if (!filteredRes.ok) throw new Error(await extractErrorMessage(filteredRes));
+      state.tickets = await filteredRes.json();
+      state.allTickets = allRes && allRes.ok ? await allRes.json() : state.tickets;
+      renderTable();
+      if (state.currentRoute === "/queues") renderQueuesView();
+      if (state.currentRoute === "/analytics") renderAnalyticsPage();
+    }
+
+    async function fetchStats() {
+      const res = await fetch("/api/stats");
+      if (!res.ok) throw new Error(await extractErrorMessage(res));
+      state.stats = await res.json();
+      updateKpiStrip();
+      renderMainChart();
+      renderBatchStats();
+    }
+
+    async function refreshDashboard(preferredTicket = null) {
+      await Promise.all([fetchTickets(), fetchStats()]);
+      if (preferredTicket) {
+        renderSelectedTicket(preferredTicket);
+      } else if (!state.selectedTicket && state.tickets.length > 0) {
+        renderSelectedTicket(state.tickets[0]);
+      }
+    }
+
+    async function handleSingleTriage() {
+      const body = els.ticketBodyInput.value.trim();
+      if (!body) {
+        showToast("Please enter ticket text before triaging.", "error");
+        els.ticketBodyInput.focus();
+        return;
+      }
+      if (els.ticketBodyInput.value.length > 2000) {
+        showToast("Ticket text exceeds 2,000 characters.", "error");
+        return;
+      }
+
+      const startedAt = performance.now();
+      setSingleLoading(true);
+      try {
+        const res = await fetch("/api/triage/single", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body, subject: null }),
+        });
+        if (!res.ok) throw new Error(await extractErrorMessage(res));
+        const created = await res.json();
+        const elapsed = ((performance.now() - startedAt) / 1000).toFixed(2);
+        els.lastLatencyBadge.textContent = `${elapsed}s (1 ticket)`;
+        els.ticketBodyInput.value = "";
+        updateCharCounter();
+        await refreshDashboard(created);
+        showToast(`Triaged ${formatTicketHeader(created.ticket_ref)} in ${elapsed}s (${created.category}, ${created.priority}).`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        setSingleLoading(false);
+      }
+    }
+
+    async function handleLoadSamples() {
+      const startedAt = performance.now();
+      setSamplesLoading(true);
+      try {
+        const res = await fetch("/api/load-samples", { method: "POST" });
+        if (!res.ok) throw new Error(await extractErrorMessage(res));
+        const data = await res.json();
+        const elapsed = ((performance.now() - startedAt) / 1000).toFixed(2);
+        els.lastLatencyBadge.textContent = `${elapsed}s (${data.count} tickets)`;
+        const newest = data.tickets && data.tickets.length ? data.tickets[0] : null;
+        await refreshDashboard(newest);
+        showToast(`Triaged ${data.count} sample tickets in ${elapsed}s.`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        setSamplesLoading(false);
+      }
+    }
+
+    async function handleCsvUpload(file) {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".csv")) {
+        showToast("Please select a valid .csv file.", "error");
+        return;
+      }
+
+      const startedAt = performance.now();
+      setCsvLoading(true, file.name);
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const res = await fetch("/api/triage/csv", { method: "POST", body: formData });
+        if (!res.ok) throw new Error(await extractErrorMessage(res));
+        const data = await res.json();
+        const elapsed = ((performance.now() - startedAt) / 1000).toFixed(2);
+        els.lastLatencyBadge.textContent = `${elapsed}s (${data.count} CSV)`;
+        const newest = data.tickets && data.tickets.length ? data.tickets[0] : null;
+        await refreshDashboard(newest);
+        showToast(`Triaged ${data.count} tickets from ${file.name} in ${elapsed}s.`, "success");
+        if (state.currentRoute === "/batch") navigateTo("/");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        els.csvFileInput.value = "";
+        els.batchCsvInput.value = "";
+        setCsvLoading(false);
+      }
+    }
+
+    async function handleCopyReply() {
+      const text = els.draftedReplyBox.value;
+      if (!text.trim()) return;
+      await saveReplyIfDirty(false);
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          els.draftedReplyBox.select();
+          document.execCommand("copy");
+        }
+        els.copyReplyLabel.textContent = "Copied!";
+        setTimeout(() => { els.copyReplyLabel.textContent = "Copy reply"; }, 2000);
+      } catch {
+        showToast("Unable to copy to clipboard.", "error");
+      }
+    }
+
+    async function handleEditToggle() {
+      if (!state.selectedTicket) return;
+      if (!state.isEditActive) {
+        state.isEditActive = true;
+        els.editReplyLabel.textContent = "Save";
+        els.draftedReplyBox.focus();
+        const len = els.draftedReplyBox.value.length;
+        els.draftedReplyBox.setSelectionRange(len, len);
+      } else {
+        await saveReplyIfDirty(true);
+        state.isEditActive = false;
+        els.editReplyLabel.textContent = "Edit";
+      }
+    }
+
+    // ==================== EVENT BINDINGS ====================
+    els.mobileMenuBtn.addEventListener("click", () => {
+      els.sidebarNav.classList.toggle("hidden");
+      els.sidebarNav.classList.toggle("flex");
+    });
+
+    document.querySelectorAll(".nav-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        navigateTo(btn.getAttribute("data-route"));
+        if (window.innerWidth < 1024) {
+          els.sidebarNav.classList.add("hidden");
+          els.sidebarNav.classList.remove("flex");
+        }
+      });
+    });
+
+    window.addEventListener("popstate", () => navigateTo(window.location.pathname, false));
+
+    document.querySelectorAll(".quick-fill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-sample");
+        if (QUICK_SAMPLES[key]) {
+          els.ticketBodyInput.value = QUICK_SAMPLES[key];
+          updateCharCounter();
+          els.ticketBodyInput.focus();
+        }
+      });
+    });
+
+    document.querySelectorAll(".quick-status-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!state.selectedTicket) return;
+        const nextStatus = btn.getAttribute("data-status");
+        try {
+          await patchTicket(state.selectedTicket.id, { status: nextStatus }, `Ticket marked ${nextStatus}.`);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+
+    els.saveNoteBtn.addEventListener("click", async () => {
+      if (!state.selectedTicket) return;
+      try {
+        await patchTicket(state.selectedTicket.id, { internal_note: els.internalNoteInput.value }, "Internal note saved.");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.querySelectorAll(".qstatus-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.queueStatusFilter = btn.getAttribute("data-qstatus") || "";
+        document.querySelectorAll(".qstatus-tab").forEach((tab) => {
+          const active = tab === btn;
+          tab.className = active
+            ? "qstatus-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EA580C] text-white transition"
+            : "qstatus-tab px-3 py-1.5 rounded-lg text-xs font-bold text-[#CBD5E1] hover:text-white transition";
+        });
+        renderQueuesView();
+      });
+    });
+
+    els.ticketBodyInput.addEventListener("input", updateCharCounter);
+    els.ticketBodyInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        handleSingleTriage();
+      }
+    });
+    els.triageSingleBtn.addEventListener("click", handleSingleTriage);
+    els.loadSamplesBtn.addEventListener("click", handleLoadSamples);
+    els.batchLoadSamplesBtn.addEventListener("click", handleLoadSamples);
+
+    function wireDropzone(zone, input) {
+      zone.addEventListener("click", () => input.click());
+      zone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          input.click();
+        }
+      });
+      input.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) handleCsvUpload(e.target.files[0]);
+      });
+      ["dragenter", "dragover"].forEach((evt) => {
+        zone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.add("border-[#EA580C]", "bg-[#FFF0E3]");
+        });
+      });
+      ["dragleave", "drop"].forEach((evt) => {
+        zone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.remove("border-[#EA580C]", "bg-[#FFF0E3]");
+        });
+      });
+      zone.addEventListener("drop", (e) => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files[0]) handleCsvUpload(files[0]);
+      });
+    }
+
+    wireDropzone(els.csvDropzone, els.csvFileInput);
+    wireDropzone(els.batchDropzone, els.batchCsvInput);
+
+    els.draftedReplyBox.addEventListener("input", () => {
+      state.isReplyDirty = true;
+      els.replySavedHint.classList.add("hidden");
+    });
+    els.draftedReplyBox.addEventListener("blur", () => {
+      if (state.isReplyDirty && !state.isEditActive) saveReplyIfDirty(false);
+    });
+
+    els.copyReplyBtn.addEventListener("click", handleCopyReply);
+    els.editReplyBtn.addEventListener("click", handleEditToggle);
+
+    els.tabCategory.addEventListener("click", () => {
+      state.chartMode = "category";
+      renderMainChart();
+    });
+    els.tabPriority.addEventListener("click", () => {
+      state.chartMode = "priority";
+      renderMainChart();
+    });
+
+    let searchTimer = null;
+    els.searchQueryInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        fetchTickets().catch((err) => showToast(err.message, "error"));
+      }, 220);
+    });
+
+    [els.filterCategory, els.filterPriority, els.filterTeam, els.filterStatus].forEach((select) => {
+      select.addEventListener("change", () => {
+        fetchTickets().catch((err) => showToast(err.message, "error"));
+      });
+    });
+
+    els.clearFiltersBtn.addEventListener("click", () => {
+      els.searchQueryInput.value = "";
+      els.filterCategory.value = "";
+      els.filterPriority.value = "";
+      els.filterTeam.value = "";
+      els.filterStatus.value = "";
+      fetchTickets().catch((err) => showToast(err.message, "error"));
+    });
+
+    els.exportCsvBtn.addEventListener("click", () => {
+      const params = new URLSearchParams();
+      if (els.filterCategory.value) params.set("category", els.filterCategory.value);
+      if (els.filterPriority.value) params.set("priority", els.filterPriority.value);
+      if (els.filterTeam.value) params.set("team", els.filterTeam.value);
+      if (els.filterStatus.value) params.set("status", els.filterStatus.value);
+      if (els.searchQueryInput.value.trim()) params.set("q", els.searchQueryInput.value.trim());
+      const qs = params.toString();
+      window.location.href = `/api/tickets/export${qs ? `?${qs}` : ""}`;
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      updateCharCounter();
+      navigateTo(window.location.pathname, false);
+      refreshDashboard().catch((err) => showToast(err.message, "error"));
+    });
+  </script>
+</body>
+</html>
